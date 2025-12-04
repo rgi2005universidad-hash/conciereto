@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualizador Rosell - Industrial Tech</title>
+    <style>
+        /* Importamos fuentes serias y condensadas */
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Share+Tech+Mono&display=swap');
+
+        body {
+            background-color: #000;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #container {
+            width: 95vw;
+            aspect-ratio: 768 / 256;
+            background: #000;
+            /* Marco metálico oscuro */
+            border-top: 4px solid #333;
+            border-bottom: 4px solid #333;
+            box-shadow: 0 0 100px rgba(255, 0, 0, 0.1);
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        /* Efecto sutil de viñeta sobre la pantalla */
+        #vignette {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.8) 100%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <canvas id="ledScreen" width="768" height="256"></canvas>
+    <div id="vignette"></div>
+</div>
+
+<script>
+    const canvas = document.getElementById('ledScreen');
+    const ctx = canvas.getContext('2d');
+
+    // --- CONFIGURACIÓN ---
+    let time = 0;
+    
+    // Textos
+    const mainText = "ROSELL";
+    const scrollText1 = "PRÓXIMA ESTACIÓN: VALENCIA";
+    const scrollText2 = "DESTINO: BB CLUB";
+    
+    let scrollPos = 0;
+
+    // Colores (Paleta más seria y oscura)
+    const c = {
+        bg: '#050505',
+        red: '#D6001C',      // Rojo Metro sangre
+        blue: '#0058A8',     // Azul corporativo oscuro
+        white: '#EEEEEE',    // Blanco técnico
+        ledOrange: '#FF7700' // Ámbar de señalización
+    };
+
+    function draw() {
+        // 1. Limpieza con rastro (Motion Blur)
+        // En lugar de borrar todo, pintamos negro semi-transparente.
+        // Esto crea una estela suave en los movimientos rápidos.
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.3)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        time += 0.05;
+
+        // 2. FONDO: Haces de luz abstractos (Atmósfera)
+        // Simulan luces de metro pasando a velocidad o láseres de discoteca
+        ctx.globalCompositeOperation = 'lighter'; // Mezcla de luces
+        
+        // Haz Rojo
+        drawLightBeam(
+            Math.sin(time * 0.5) * canvas.width * 0.5 + canvas.width/2, 
+            c.red, 
+            time * 1.2
+        );
+        
+        // Haz Azul
+        drawLightBeam(
+            Math.cos(time * 0.3) * canvas.width * 0.5 + canvas.width/2, 
+            c.blue, 
+            time * 0.8
+        );
+
+        ctx.globalCompositeOperation = 'source-over'; // Volver a modo normal
+
+
+        // 3. LOGOTIPO CENTRAL Y ROMBO
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2 - 25; // Subimos un poco para dejar espacio a la barra
+        
+        // Efecto de "latido" (Beat pulse)
+        // Simula el bombo de la música (rápido y seco)
+        let beat = Math.pow(Math.sin(time * 3), 10); 
+        let scale = 1 + (beat * 0.05); // Zoom muy sutil (serio)
+
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(scale, scale);
+
+        // Rombo (Contorno elegante)
+        ctx.beginPath();
+        ctx.moveTo(0, -90);
+        ctx.lineTo(160, 0);
+        ctx.lineTo(0, 90);
+        ctx.lineTo(-160, 0);
+        ctx.closePath();
+        
+        // El borde brilla con el beat
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = c.white;
+        ctx.shadowColor = c.red;
+        ctx.shadowBlur = 20 * beat; // El brillo reacciona al beat
+        ctx.stroke();
+
+        // Texto ROSELL
+        ctx.font = "bold 110px 'Oswald', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#FFF";
+        // Sombra de texto sólida para legibilidad
+        ctx.shadowBlur = 0; 
+        ctx.fillText(mainText, 0, 5);
+        
+        // Pequeño detalle "Metro" debajo
+        ctx.font = "16px 'Share Tech Mono', monospace";
+        ctx.fillStyle = "#AAA";
+        ctx.letterSpacing = "4px";
+        ctx.fillText("UNDERGROUND SOUND SYSTEM", 0, 60);
+
+        ctx.restore();
+
+
+        // 4. BARRA INFERIOR (Estilo Panel de Información)
+        const barHeight = 50;
+        const barY = canvas.height - barHeight;
+
+        // Fondo de la barra (Gris técnico oscuro)
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, barY, canvas.width, barHeight);
+        
+        // Línea roja superior fina
+        ctx.fillStyle = c.red;
+        ctx.fillRect(0, barY, canvas.width, 3);
+
+        // Lógica de texto deslizante
+        ctx.font = "28px 'Share Tech Mono', monospace";
+        ctx.fillStyle = c.ledOrange;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        
+        // Creamos una cadena larga
+        let textString = `${scrollText1}   ///   ${scrollText2}   ///   `;
+        let textWidth = ctx.measureText(textString).width;
+        
+        // Velocidad constante y suave
+        scrollPos -= 2.5; 
+        
+        // Loop infinito matemático
+        let firstPos = scrollPos % textWidth;
+        if (firstPos > 0) firstPos -= textWidth;
+        
+        // Dibujamos dos veces para cubrir huecos
+        ctx.fillText(textString, firstPos, barY + barHeight/2 + 2);
+        ctx.fillText(textString, firstPos + textWidth, barY + barHeight/2 + 2);
+
+
+        // 5. MÁSCARA DE PANTALLA LED (REALISTA)
+        // Esto crea los puntos negros para simular la pantalla física
+        applyLedTexture();
+
+        requestAnimationFrame(draw);
+    }
+
+    // Función para dibujar haces de luz verticales
+    function drawLightBeam(x, color, t) {
+        let width = 80 + Math.sin(t) * 40;
+        
+        // Gradiente vertical para que parezca luz que se desvanece
+        let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.5, color);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        ctx.fillStyle = grad;
+        
+        // Dibujar rectángulo difuminado
+        ctx.filter = 'blur(20px)'; // Desenfoque fuerte
+        ctx.fillRect(x - width/2, 0, width, canvas.height);
+        ctx.filter = 'none'; // Resetear filtro
+    }
+
+    // Patrón de agujeros (LEDs)
+    function applyLedTexture() {
+        // Usamos una operación de composición para "recortar" agujeros
+        ctx.globalCompositeOperation = 'destination-out';
+        
+        ctx.fillStyle = '#000';
+        
+        // Dibujamos una rejilla de círculos negros muy pequeños
+        // Lo que queda visible es el color que pintamos antes
+        const dotSize = 3;     // Tamaño del LED
+        const spacing = 4;     // Espacio entre centros
+        
+        // NOTA: Para rendimiento, idealmente esto sería una imagen pre-cargada,
+        // pero para este código "todo en uno", dibujamos líneas de rejilla que es más rápido
+        // y da el efecto de "Grid" industrial.
+        
+        // Líneas horizontales negras finas
+        for(let y = 0; y < canvas.height; y += spacing) {
+            ctx.fillRect(0, y, canvas.width, 1);
+        }
+        // Líneas verticales negras finas
+        for(let x = 0; x < canvas.width; x += spacing) {
+            ctx.fillRect(x, 0, 1, canvas.height);
+        }
+
+        ctx.globalCompositeOperation = 'source-over'; // Restaurar
+    }
+
+    draw();
+</script>
+
+</body>
+</html>
